@@ -293,7 +293,7 @@ send_gemini_smoke() {
 
 make_antigravity_event() {
     local event="${1:-PreToolUse}"
-    local tool="${2:-run_shell_command}"
+    local tool="${2:-run_command}"
     local command="${3:-ls -la}"
     python3 - "$SESSION_ID" "$(pwd)" "$event" "$tool" "$command" <<'PY'
 import json
@@ -301,6 +301,8 @@ import sys
 
 session_id, cwd, event, tool, command = sys.argv[1:6]
 payload = {
+    "hookEventName": event,
+    "cwd": cwd,
     "conversationId": session_id,
     "workspacePaths": [cwd],
 }
@@ -313,25 +315,41 @@ elif event == "PostInvocation":
     payload["initialNumSteps"] = 10
     payload["invocationNum"] = 1
 elif event == "PreToolUse":
+    payload["stepIdx"] = 1
     payload["toolCall"] = {
+        "id": "toolu_01",
         "name": tool,
         "args": {
             "CommandLine": command,
-            "Cwd": cwd,
+            "toolSummary": f"Run {command}",
         },
     }
 elif event == "PostToolUse":
-    # 실제 Antigravity PostToolUse 형식: toolCall은 null, error: "" (tool_response 없음)
-    payload["toolCall"] = None
+    payload["stepIdx"] = 1
+    payload["toolCall"] = {
+        "id": "toolu_01",
+        "name": tool,
+        "args": {
+            "CommandLine": command,
+        },
+    }
     payload["error"] = ""
+    payload["result"] = "ok"
+elif event == "Stop":
+    payload["executionNum"] = 0
+    payload["terminationReason"] = "NO_TOOL_CALL"
+    payload["error"] = ""
+    payload["fullyIdle"] = True
+    payload["continuationActive"] = False
 print(json.dumps(payload))
 PY
 }
 
 send_antigravity_smoke() {
+    send_event "$(make_antigravity_event SessionStart)" antigravity SessionStart
     send_event "$(make_antigravity_event PreInvocation)" antigravity PreInvocation
-    send_event "$(make_antigravity_event PreToolUse run_shell_command "ls -la")" antigravity PreToolUse
-    send_event "$(make_antigravity_event PostToolUse run_shell_command "ls -la")" antigravity PostToolUse
+    send_event "$(make_antigravity_event PreToolUse run_command "ls -la")" antigravity PreToolUse
+    send_event "$(make_antigravity_event PostToolUse run_command "ls -la")" antigravity PostToolUse
     send_event "$(make_antigravity_event PostInvocation)" antigravity PostInvocation
     send_event "$(make_antigravity_event Stop)" antigravity Stop
 }
@@ -471,11 +489,11 @@ interactive_antigravity() {
     echo "🌀 Antigravity 훅 테스트"
     echo "Session ID: $SESSION_ID"
     echo "----------------------------"
-    send_event "$(make_antigravity_event PreInvocation)" antigravity PreInvocation
+    send_event "$(make_antigravity_event SessionStart)" antigravity SessionStart
 
     while true; do
         echo "무엇을 테스트하시겠습니까?"
-        echo "1) PreToolUse (run_shell_command ls -la)"
+        echo "1) PreToolUse (run_command ls -la)"
         echo "2) PreToolUse (위험한 명령 rm -rf /)"
         echo "3) PostToolUse (도구 완료)"
         echo "4) PostInvocation (호출 완료)"
@@ -486,11 +504,11 @@ interactive_antigravity() {
         read -p "선택: " choice
         case "$choice" in
             1)
-                send_event "$(make_antigravity_event PreToolUse run_shell_command "ls -la")" antigravity PreToolUse ;;
+                send_event "$(make_antigravity_event PreToolUse run_command "ls -la")" antigravity PreToolUse ;;
             2)
-                send_event "$(make_antigravity_event PreToolUse run_shell_command "rm -rf /")" antigravity PreToolUse ;;
+                send_event "$(make_antigravity_event PreToolUse run_command "rm -rf /")" antigravity PreToolUse ;;
             3)
-                send_event "$(make_antigravity_event PostToolUse run_shell_command "ls -la")" antigravity PostToolUse ;;
+                send_event "$(make_antigravity_event PostToolUse run_command "ls -la")" antigravity PostToolUse ;;
             4)
                 send_event "$(make_antigravity_event PostInvocation)" antigravity PostInvocation ;;
             5)
@@ -675,12 +693,14 @@ case "$COMMAND" in
         send_gemini_smoke ;;
 
     # ── Antigravity CLI 이벤트 ──────────────────────────────────────────
+    antigravity-start)
+        send_event "$(make_antigravity_event SessionStart)" antigravity SessionStart ;;
     antigravity-tool)
-        TOOL=${1:-"run_shell_command"}
+        TOOL=${1:-"run_command"}
         CMD=${2:-"ls -la"}
         send_event "$(make_antigravity_event PreToolUse "$TOOL" "$CMD")" antigravity PreToolUse ;;
     antigravity-posttool)
-        TOOL=${1:-"run_shell_command"}
+        TOOL=${1:-"run_command"}
         CMD=${2:-"ls -la"}
         send_event "$(make_antigravity_event PostToolUse "$TOOL" "$CMD")" antigravity PostToolUse ;;
     antigravity-stop)

@@ -375,10 +375,18 @@ final class HookEventRouterTests: XCTestCase {
 
     func testEmulationAppliesToAntigravity() throws {
         let routing = try approvalRouting("""
-        { "hook_event_name": "BeforeTool", "session_id": "s1", "cli_source": "antigravity", "tool_name": "run_shell_command" }
+        { "hook_event_name": "PreToolUse", "session_id": "s1", "cli_source": "antigravity", "tool_name": "run_command" }
         """, settings: HookRoutingSettings(emulateGeminiInteractiveMode: true))
         XCTAssertTrue(routing.isEmulationForced)
         XCTAssertFalse(routing.isAutoApproved)
+    }
+
+    func testAntigravityAskQuestionRoutesToNotification() throws {
+        let r = try route("""
+        { "hook_event_name": "PreToolUse", "session_id": "s1", "cli_source": "antigravity", "tool_name": "ask_question" }
+        """)
+        XCTAssertEqual(r.route, .notification)
+        XCTAssertTrue(r.classification.isUserQuestionTool)
     }
 
     func testEmulationDoesNotApplyToClaude() throws {

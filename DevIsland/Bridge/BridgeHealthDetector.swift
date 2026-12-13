@@ -1,13 +1,14 @@
 import Foundation
 
 enum BridgeHookProvider: CaseIterable {
-    case claude, codex, gemini
+    case claude, codex, gemini, antigravity
 
     var displayName: String {
         switch self {
         case .claude: return "Claude Code"
         case .codex: return "Codex"
         case .gemini: return "Gemini"
+        case .antigravity: return "Antigravity"
         }
     }
 
@@ -16,6 +17,7 @@ enum BridgeHookProvider: CaseIterable {
         case .claude: return homeDirectory.appendingPathComponent(".claude/settings.json")
         case .codex: return homeDirectory.appendingPathComponent(".codex/hooks.json")
         case .gemini: return homeDirectory.appendingPathComponent(".gemini/settings.json")
+        case .antigravity: return homeDirectory.appendingPathComponent(".gemini/config/hooks.json")
         }
     }
 }

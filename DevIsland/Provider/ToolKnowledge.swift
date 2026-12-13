@@ -65,6 +65,9 @@ struct ToolKnowledge {
         
         KnownTool(id: "run_shell_command", name: "Run Shell Command", risk: .critical),
         KnownTool(id: "run_command", name: "Run Command", risk: .critical),
+        KnownTool(id: "read_file", name: "Read File", risk: .safe),
+        KnownTool(id: "write_file", name: "Write File", risk: .high),
+        KnownTool(id: "edit_file", name: "Edit File", risk: .high),
         KnownTool(id: "write_to_file", name: "Write to File", risk: .high),
         KnownTool(id: "replace_file_content", name: "Replace File Content", risk: .high),
         KnownTool(id: "multi_replace_file_content", name: "Multi Replace File", risk: .high),
@@ -74,7 +77,11 @@ struct ToolKnowledge {
         KnownTool(id: "search_web", name: "Search Web", risk: .safe),
         KnownTool(id: "read_url_content", name: "Read URL Content", risk: .safe),
         KnownTool(id: "read_browser_page", name: "Read Browser Page", risk: .low),
-        KnownTool(id: "ask_user", name: "Ask User", risk: .safe)
+        KnownTool(id: "call_mcp_tool", name: "Call MCP Tool", risk: .medium),
+        KnownTool(id: "list_resources", name: "List Resources", risk: .safe),
+        KnownTool(id: "read_resource", name: "Read Resource", risk: .safe),
+        KnownTool(id: "ask_user", name: "Ask User", risk: .safe),
+        KnownTool(id: "ask_question", name: "Ask Question", risk: .safe)
     ].sorted { $0.id < $1.id }
     
     static func risk(for toolName: String) -> ToolRiskLevel {

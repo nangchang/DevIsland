@@ -5,7 +5,7 @@
 호출하도록 전환하기 전에, 삭제 대상이던 Swift patch 함수의 출력을
 fixtures/install_hooks/swift_old/에 캡처했다(HEAD의 BridgeEquivalenceCaptureTests).
 캡처 파일은 그대로 보존하고, 의도한 동작 변경만 비교 시 기대값에 명시적으로 반영한다.
-현재 Claude의 SubagentStop 등록 추가 외에는 Swift 출력과 의미적으로 동치여야 한다.
+현재 Claude의 SubagentStop 및 Antigravity의 SessionStart 등록 추가 외에는 Swift 출력과 의미적으로 동치여야 한다.
 
 바이트 동치가 아니라 의미 동치인 이유: Swift는 JSONSerialization(.sortedKeys)로
 `"a" : "\/x"`처럼 콜론 앞 공백·슬래시 이스케이프를 넣고, Python은 json.dumps로
@@ -75,6 +75,13 @@ class InstallEquivalenceTest(unittest.TestCase):
                                 "type": "command",
                                 "command": f'"{BRIDGE}" --source claude',
                             }],
+                        })
+                    elif subcommand == "antigravity":
+                        # Antigravity 1.5+ added SessionStart. Keep its captured
+                        # output intact and allow only this exact new hook entry.
+                        expected["devisland"].setdefault("SessionStart", []).append({
+                            "type": "command",
+                            "command": f'"{BRIDGE}" --source antigravity --event SessionStart',
                         })
                     self.assertEqual(
                         produced, expected,

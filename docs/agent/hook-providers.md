@@ -9,7 +9,7 @@ DevIsland supports Claude Code, Codex CLI, and Gemini CLI through the same bridg
 | Claude Code | `~/.claude/settings.json` | `PermissionRequest` | `SessionStart`, `SessionEnd`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `Notification`, `Stop`, `SubagentStop` |
 | Codex CLI | `~/.codex/hooks.json` + `config.toml` | `PermissionRequest` | `SessionStart`, `PreToolUse`, `PostToolUse`, `Stop`, `SubagentStart`, `SubagentStop` |
 | Gemini CLI | `~/.gemini/settings.json` | `BeforeTool` | `SessionStart`, `SessionEnd`, `AfterAgent`, `Notification` |
-| Antigravity CLI | `~/.gemini/config/hooks.json` | `PreToolUse` | `PreInvocation`, `PostInvocation`, `PostToolUse`, `Stop` |
+| Antigravity CLI | `~/.gemini/config/hooks.json` | `PreToolUse` | `SessionStart`, `PreInvocation`, `PostInvocation`, `PostToolUse`, `Stop` |
 
 The bridge supports an explicit source flag:
 
@@ -172,14 +172,18 @@ CLI Agent hook event
 
 ## Antigravity CLI
 
-Config file: `~/.gemini/config/hooks.json` for global customization, or workspace-local `.agents/hooks.json`.
+Config file: `~/.gemini/config/hooks.json` for global customization (shared across Antigravity CLI, Antigravity App, and Antigravity IDE), or workspace-local `.agents/hooks.json`.
 
-Antigravity uses `PreToolUse` as the primary approval event, but its stdin payload uses camelCase fields such as `conversationId`, `workspacePaths`, and `toolCall.name`. The bridge normalizes these into DevIsland's internal `session_id`, `cwd`, `tool_name`, and `tool_input` fields before forwarding IPC.
+Antigravity uses `PreToolUse` as the primary approval event. Its stdin payload uses camelCase fields (`hookEventName`, `conversationId`, `rootConversationId`, `cwd`, `workspacePaths`, `toolCall.{id,name,args}`, `result`, `error`, `terminationReason`). The bridge normalizes these into DevIsland's internal `hook_event_name`, `session_id`, `parent_session_id` (when `rootConversationId != conversationId`), `cwd`, `tool_name`, and `tool_input` fields before forwarding IPC.
 
-Antigravity `PreToolUse` output supports `allow`, `deny`, `ask`, and `force_ask`. DevIsland returns `allow` or `deny` only for explicit app decisions. When DevIsland is bypassing or unavailable, it returns `ask` so Antigravity's native permission flow remains in control.
+Antigravity `PreToolUse` output supports `allow`, `auto_approve`, `deny`, `ask`, `force_ask`, and `deny_unless_prior_grant`:
+
+- **Explicit DevIsland approval (`approved`)** → `{"decision": "auto_approve"}` so Antigravity executes without a second prompt while still honoring explicit user/admin rules.
+- **Explicit DevIsland denial (`denied`)** → `{"decision": "deny", "reason": "..."}`.
+- **Bypass / pass / unavailable / non-terminal source (`pass`)** → `{"decision": "allow"}` so the hook delegates to Antigravity's own default policy without forcing extra prompts.
 
 ```json
 { "decision": "deny", "reason": "Blocked by DevIsland" }
 ```
 
-`PostToolUse` returns `{}`. `PreInvocation`, `PostInvocation`, and `Stop` are lifecycle events and are forwarded for status/replay tracking only. Interactive emulation and safe-tool auto-approval behaviors are shared with Gemini CLI.
+`PostToolUse` returns `{}` (non-empty top-level `error` is mapped to `.taskError` for sound feedback). `SessionStart`, `PreInvocation`, `PostInvocation`, and `Stop` are flat-list lifecycle events forwarded for session/status/replay tracking only. Active tool names (`read_file`, `write_file`, `edit_file`, `run_command`, `ask_question`) use PascalCase argument keys (`Path`, `Content`, `Target`, `Replacement`, `CommandLine`, `toolSummary`) and `agy --resume <conversationId>` is used to resume sessions. Interactive emulation and safe-tool auto-approval behaviors are shared with Gemini CLI.

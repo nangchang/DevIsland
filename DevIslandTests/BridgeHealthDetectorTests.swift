@@ -70,6 +70,21 @@ final class BridgeHealthDetectorTests: XCTestCase {
         XCTAssertTrue(status.isInstalled)
     }
 
+    // MARK: - Antigravity
+
+    func test_antigravity_not_installed_when_file_missing() {
+        let status = BridgeHealthDetector.hookStatus(for: .antigravity, homeDirectory: tmp)
+        XCTAssertFalse(status.settingsFileExists)
+        XCTAssertFalse(status.isInstalled)
+    }
+
+    func test_antigravity_installed_when_bridge_in_hooks_json() {
+        write(to: ".gemini/config/hooks.json",
+              contents: #"{"devisland":{"enabled":true,"SessionStart":[{"type":"command","command":"\"/path/devisland-bridge.sh\" --source antigravity --event SessionStart"}]}}"#)
+        let status = BridgeHealthDetector.hookStatus(for: .antigravity, homeDirectory: tmp)
+        XCTAssertTrue(status.isInstalled)
+    }
+
     // MARK: - All statuses
 
     func test_all_statuses_covers_all_providers() {
@@ -83,7 +98,7 @@ final class BridgeHealthDetectorTests: XCTestCase {
         for provider in BridgeHookProvider.allCases {
             XCTAssertTrue(providers.contains { p in
                 switch (p, provider) {
-                case (.claude, .claude), (.codex, .codex), (.gemini, .gemini): return true
+                case (.claude, .claude), (.codex, .codex), (.gemini, .gemini), (.antigravity, .antigravity): return true
                 default: return false
                 }
             }, "Missing provider: \(provider)")

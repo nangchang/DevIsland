@@ -29,6 +29,54 @@ final class OpenPeonEventMapperTests: XCTestCase {
         XCTAssertEqual(map("PreCompact", for: .gemini), .resourceLimit)
     }
 
+    func testAntigravitySessionStartAndFailureSignals() {
+        XCTAssertEqual(map("SessionStart", for: .antigravity), .sessionStart)
+
+        let postSuccess = CESPEventMapper.category(
+            event: "PostToolUse",
+            normalizedEvent: "posttooluse",
+            agentKind: .antigravity,
+            toolName: "run_command",
+            notificationType: "",
+            message: "",
+            payload: ["error": "", "result": "0 errors found"]
+        )
+        XCTAssertNil(postSuccess)
+
+        let postFailure = CESPEventMapper.category(
+            event: "PostToolUse",
+            normalizedEvent: "posttooluse",
+            agentKind: .antigravity,
+            toolName: "run_command",
+            notificationType: "",
+            message: "",
+            payload: ["error": "exit status 1"]
+        )
+        XCTAssertEqual(postFailure, .taskError)
+
+        let stopError = CESPEventMapper.category(
+            event: "Stop",
+            normalizedEvent: "stop",
+            agentKind: .antigravity,
+            toolName: "",
+            notificationType: "",
+            message: "",
+            payload: ["terminationReason": "ERROR", "error": "boom"]
+        )
+        XCTAssertEqual(stopError, .taskError)
+
+        let stopLimit = CESPEventMapper.category(
+            event: "Stop",
+            normalizedEvent: "stop",
+            agentKind: .antigravity,
+            toolName: "",
+            notificationType: "",
+            message: "",
+            payload: ["terminationReason": "MAX_TOKEN_BUDGET_EXCEEDED", "error": ""]
+        )
+        XCTAssertEqual(stopLimit, .resourceLimit)
+    }
+
     func testCodexPostToolUseSuccessFalseIsTaskError() {
         let payload: [String: Any] = [
             "hook_event_name": "PostToolUse",

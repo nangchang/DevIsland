@@ -283,16 +283,13 @@ def install_antigravity(path, bridge_path, legacy_path, legacy_dir):
     def is_bridge_command(command):
         return "devisland-bridge.sh" in command or "devisland-bridge-antigravity.sh" in command
 
-    data = {}
-    if os.path.exists(path):
-        with open(path) as f:
-            data = json.load(f)
+    data = _load_json_config(path)
 
     devisland_config = data.setdefault('devisland', {})
     devisland_config['enabled'] = True
 
     events_matcher_based = ["PreToolUse", "PostToolUse"]
-    events_direct = ["PreInvocation", "PostInvocation", "Stop"]
+    events_direct = ["SessionStart", "PreInvocation", "PostInvocation", "Stop"]
 
     for event in events_matcher_based:
         event_configs = devisland_config.get(event, [])

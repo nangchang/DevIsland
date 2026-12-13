@@ -22,7 +22,7 @@
   },
   "antigravity": {
     "active": ["PreToolUse"],
-    "lifecycle": ["PreInvocation", "PostInvocation", "PostToolUse", "Stop"]
+    "lifecycle": ["SessionStart", "PreInvocation", "PostInvocation", "PostToolUse", "Stop"]
   },
   "_bridge_extras": ["BeforeTool", "AfterAgent"]
 }

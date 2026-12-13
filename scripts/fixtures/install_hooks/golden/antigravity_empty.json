@@ -24,6 +24,12 @@
         ]
       }
     ],
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "\"/BRIDGE\" --source antigravity --event SessionStart"
+      }
+    ],
     "PreInvocation": [
       {
         "type": "command",

@@ -499,6 +499,77 @@ class BridgeShellTest(unittest.TestCase):
         self.assertEqual(captured["TERM_WINDOW_ID"], "")
         self.assertEqual(captured["TERM_MANAGER_SESSION_TITLE"], "Bohemians")
 
+    def test_non_terminal_antigravity_pretooluse_delegates_with_allow(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            bin_dir = tmp_path / "bin"
+            script_dir = tmp_path / "bridge"
+            bin_dir.mkdir()
+            script_dir.mkdir()
+
+            shutil.copy(BRIDGE, script_dir / "devisland-bridge.sh")
+            (script_dir / "devisland_bridge.py").write_text("# unused\n", encoding="utf-8")
+            for name, body in {
+                "tty": "#!/bin/sh\nprintf 'not a tty\\n'\n",
+                "ps": "#!/bin/sh\nprintf '??\\n'\n",
+                "osascript": "#!/bin/sh\nprintf 'false\\n'\n",
+            }.items():
+                path = bin_dir / name
+                path.write_text(body, encoding="utf-8")
+                path.chmod(path.stat().st_mode | stat.S_IXUSR)
+
+            run_env = os.environ.copy()
+            for key in (
+                "TERM_PROGRAM", "WEZTERM_PANE", "TMUX", "TMUX_PANE",
+                "CMUX_WORKSPACE_ID", "CMUX_SURFACE_ID", "GHOSTTY_BIN_DIR",
+                "VSCODE_PID", "VSCODE_IPC_HOOK", "VSCODE_IPC_HOOK_CLI",
+                "CLAUDE_CODE_DESKTOP", "CODEX_SHELL",
+            ):
+                run_env.pop(key, None)
+            run_env["PATH"] = f"{bin_dir}:{run_env.get('PATH', '')}"
+
+            # 1) PreToolUse via --event flag
+            proc = subprocess.run(
+                [str(script_dir / "devisland-bridge.sh"), "--source", "antigravity", "--event", "PreToolUse"],
+                input=json.dumps({"conversationId": "s1", "toolCall": {"name": "read_file"}}),
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                cwd=str(ROOT),
+                env=run_env,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(json.loads(proc.stdout), {"decision": "allow"})
+
+            # 2) PreToolUse via hookEventName in stdin payload (no --event)
+            proc2 = subprocess.run(
+                [str(script_dir / "devisland-bridge.sh"), "--source", "antigravity"],
+                input=json.dumps({"hookEventName": "PreToolUse", "conversationId": "s1"}),
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                cwd=str(ROOT),
+                env=run_env,
+                check=False,
+            )
+            self.assertEqual(proc2.returncode, 0, proc2.stderr)
+            self.assertEqual(json.loads(proc2.stdout), {"decision": "allow"})
+
+            # 3) Non-PreToolUse event returns empty object
+            proc3 = subprocess.run(
+                [str(script_dir / "devisland-bridge.sh"), "--source", "antigravity", "--event", "SessionStart"],
+                input=json.dumps({"hookEventName": "SessionStart", "conversationId": "s1"}),
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                cwd=str(ROOT),
+                env=run_env,
+                check=False,
+            )
+            self.assertEqual(proc3.returncode, 0, proc3.stderr)
+            self.assertEqual(json.loads(proc3.stdout), {})
+
 
 if __name__ == "__main__":
     unittest.main()

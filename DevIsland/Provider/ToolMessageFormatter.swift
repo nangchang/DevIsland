@@ -16,7 +16,7 @@ enum ToolMessageFormatter {
         if HookEventNormalizer.normalizedName(eventName) == "stop" {
             return firstString(
                 in: json,
-                keys: ["last_assistant_message", "message", "summary", "output", "result"]
+                keys: ["last_assistant_message", "message", "summary", "output", "result", "error"]
             ) ?? "Task Completed"
         }
 
@@ -54,22 +54,35 @@ enum ToolMessageFormatter {
                     input["prompt"] as? String
                 ])
 
-            // Gemini CLI
+            // Gemini CLI & Antigravity
             case "run_shell_command":
                 return joinedMessageLines([
                     input["description"] as? String,
                     input["command"] as? String
                 ])
+            case "run_command":
+                return joinedMessageLines([
+                    input["toolSummary"] as? String ?? input["description"] as? String,
+                    input["CommandLine"] as? String ?? input["command"] as? String
+                ])
             case "write_file":
                 return joinedMessageLines([
-                    input["file_path"] as? String,
-                    input["content"] as? String
+                    input["file_path"] as? String ?? input["Path"] as? String,
+                    input["content"] as? String ?? input["Content"] as? String
                 ])
             case "read_file":
-                return joinedMessageLines([
-                    input["file_path"] as? String,
-                    "lines: \(input["start_line"] ?? 1) - \(input["end_line"] ?? "")"
-                ])
+                let path = input["file_path"] as? String ?? input["Path"] as? String
+                let startLine = input["start_line"] ?? input["StartLine"]
+                let endLine = input["end_line"] ?? input["EndLine"]
+                if input["file_path"] != nil || startLine != nil || endLine != nil {
+                    return joinedMessageLines([
+                        path,
+                        "lines: \(startLine ?? 1) - \(endLine ?? "")"
+                    ])
+                }
+                return joinedMessageLines([path])
+            case "edit_file":
+                return antigravityEditMessage(from: input)
             case "replace":
                 return joinedMessageLines([
                     input["file_path"] as? String,
@@ -153,7 +166,9 @@ enum ToolMessageFormatter {
             lines.append("Options:\n\(options)")
         }
 
-        if (input["multiSelect"] as? Bool) == true || (input["multi_select"] as? Bool) == true {
+        if (input["multiSelect"] as? Bool) == true
+            || (input["multi_select"] as? Bool) == true
+            || (input["is_multi_select"] as? Bool) == true {
             lines.append("Multiple selections allowed")
         }
 
@@ -198,11 +213,26 @@ enum ToolMessageFormatter {
             return message
         }
 
-        if let message = firstString(in: json, keys: ["message", "summary", "output", "result"]) {
+        if let message = firstString(in: json, keys: ["message", "summary", "output", "result", "error"]) {
             return message
         }
 
         return "Completed"
+    }
+
+    private static func antigravityEditMessage(from input: [String: Any]) -> String {
+        var parts: [String?] = [input["Path"] as? String ?? input["file_path"] as? String]
+        if let edits = input["Edits"] as? [[String: Any]], !edits.isEmpty {
+            for (index, edit) in edits.enumerated() {
+                if edits.count > 1 {
+                    parts.append("Edit \(index + 1)")
+                }
+                parts.append(diffBlock(old: edit["Target"] as? String, new: edit["Replacement"] as? String))
+            }
+        } else {
+            parts.append(diffBlock(old: input["Target"] as? String, new: input["Replacement"] as? String))
+        }
+        return joinedMessageLines(parts)
     }
 
     private static func multiEditMessage(from input: [String: Any]) -> String {

@@ -36,10 +36,10 @@ Gemini:
 
 Antigravity:
 
-- `PreToolUse` is the primary approval event.
-- Payloads use camelCase fields such as `conversationId`, `workspacePaths`, and `toolCall`.
-- The bridge normalizes Antigravity payloads into DevIsland's internal session, cwd, tool name, and tool input fields.
-- Returning `ask` delegates bypass/unavailable cases back to Antigravity's native permission flow.
+- `PreToolUse` is the primary approval event; lifecycle events are `SessionStart`, `PreInvocation`, `PostInvocation`, `PostToolUse`, and `Stop`.
+- Payloads use camelCase fields such as `hookEventName`, `conversationId`, `rootConversationId`, `cwd`, `workspacePaths`, and `toolCall`.
+- The bridge normalizes Antigravity payloads into DevIsland's internal event, session, parent session (for sub-agents where `rootConversationId != conversationId`), cwd, tool name, and tool input fields.
+- `PreToolUse` output uses `auto_approve` for explicit DevIsland approvals, `deny` for denials, and `allow` for bypass/pass/unavailable cases (delegating to Antigravity's default policy without forcing `ask` prompts).
 
 ## Response JSON
 

@@ -102,7 +102,7 @@ extension ActiveSession {
         case .claudeCode:  return Self.makeResumeCommand(executable: "claude", sessionID: id, workspaceRoot: workspaceRoot)
         case .codex:       return Self.makeResumeCommand(executable: "codex", sessionID: id, workspaceRoot: workspaceRoot)
         case .gemini:      return Self.makeResumeCommand(executable: "gemini", workspaceRoot: workspaceRoot)
-        case .antigravity: return Self.makeResumeCommand(executable: "agy", workspaceRoot: workspaceRoot)
+        case .antigravity: return Self.makeResumeCommand(executable: "agy", sessionID: id, workspaceRoot: workspaceRoot)
         case .island:      return Self.makeResumeCommand(workspaceRoot: workspaceRoot)
         }
     }
@@ -139,7 +139,7 @@ extension ClosedSessionRecord {
         case .claude:      return ActiveSession.makeResumeCommand(executable: "claude", sessionID: sessionId, workspaceRoot: workspaceRoot)
         case .codex:       return ActiveSession.makeResumeCommand(executable: "codex", sessionID: sessionId, workspaceRoot: workspaceRoot)
         case .gemini:      return ActiveSession.makeResumeCommand(executable: "gemini", workspaceRoot: workspaceRoot)
-        case .antigravity: return ActiveSession.makeResumeCommand(executable: "agy", workspaceRoot: workspaceRoot)
+        case .antigravity: return ActiveSession.makeResumeCommand(executable: "agy", sessionID: sessionId, workspaceRoot: workspaceRoot)
         case .any:         return ActiveSession.makeResumeCommand(workspaceRoot: workspaceRoot)
         }
     }
