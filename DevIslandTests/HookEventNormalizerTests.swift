@@ -37,6 +37,17 @@ final class HookEventNormalizerTests: XCTestCase {
             HookEventNormalizer.agentKind(from: ["cli_source": "antigravity"], terminalTitle: "Terminal"),
             .antigravity
         )
+        XCTAssertEqual(
+            HookEventNormalizer.agentKind(
+                from: ["hookEventName": "PreToolUse", "conversationId": "conv-1"],
+                terminalTitle: "Terminal"
+            ),
+            .antigravity
+        )
+        XCTAssertEqual(
+            HookEventNormalizer.agentKind(from: ["hookEventName": "PreInvocation"], terminalTitle: "Terminal"),
+            .antigravity
+        )
     }
 
     func testApprovalEventClassificationIsProviderSpecific() {
@@ -52,6 +63,7 @@ final class HookEventNormalizerTests: XCTestCase {
 
     func testUserQuestionToolNormalization() {
         XCTAssertTrue(HookEventNormalizer.isUserQuestionTool("ask_user"))
+        XCTAssertTrue(HookEventNormalizer.isUserQuestionTool("ask_question"))
         XCTAssertTrue(HookEventNormalizer.isUserQuestionTool("AskUserQuestion"))
         XCTAssertTrue(HookEventNormalizer.isUserQuestionTool("request-user-input"))
         XCTAssertFalse(HookEventNormalizer.isUserQuestionTool("ExitPlanMode"))

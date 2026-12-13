@@ -484,8 +484,12 @@ fi
 # 터미널 감지 완전 실패 — CLI별 기본값으로 조기 종료
 if [ -z "$TERM_APP" ]; then
   echo "[$(date '+%Y-%m-%d %H:%M:%S')] Ignoring non-terminal hook source: TERM_PROGRAM=${TERM_PROGRAM:-} TERM_TTY=${CURRENT_TTY:-}" >> /tmp/DevIsland.bridge.log
-  if [ "$CLI_SOURCE_ARG" = "antigravity" ] && [ "$HOOK_EVENT_ARG" = "PreToolUse" ]; then
-    echo '{"decision": "ask"}'
+  if [ "$CLI_SOURCE_ARG" = "antigravity" ]; then
+    if [ "$HOOK_EVENT_ARG" = "PreToolUse" ] || printf '%s' "$PAYLOAD" | grep -q '"hookEventName"[[:space:]]*:[[:space:]]*"PreToolUse"'; then
+      echo '{"decision": "allow"}'
+    else
+      echo '{}'
+    fi
   elif [ "$CLI_SOURCE_ARG" = "gemini" ]; then
     echo '{}'
   elif [ "$CLI_SOURCE_ARG" = "claude" ]; then

@@ -555,4 +555,127 @@ final class ToolMessageFormatterTests: XCTestCase {
 
         XCTAssertEqual(message, "echo test")
     }
+
+    // MARK: - Antigravity 도구별 포맷팅
+
+    func testFormatsAntigravityRunCommand() {
+        let input: [String: Any] = [
+            "CommandLine": "npm test",
+            "toolSummary": "Run unit tests",
+            "WaitMsBeforeAsync": 5000
+        ]
+
+        let message = ToolMessageFormatter.displayMessage(
+            for: "run_command",
+            toolInput: input,
+            json: [:],
+            eventName: "PreToolUse"
+        )
+
+        XCTAssertEqual(message, "Run unit tests\n\nnpm test")
+    }
+
+    func testFormatsAntigravityPascalCaseFileTools() {
+        let readNoLines = ToolMessageFormatter.displayMessage(
+            for: "read_file",
+            toolInput: ["Path": "/work/App.swift"],
+            json: [:],
+            eventName: "PreToolUse"
+        )
+        XCTAssertEqual(readNoLines, "/work/App.swift")
+
+        let readWithLines = ToolMessageFormatter.displayMessage(
+            for: "read_file",
+            toolInput: ["Path": "/work/App.swift", "StartLine": 10, "EndLine": 40],
+            json: [:],
+            eventName: "PreToolUse"
+        )
+        XCTAssertEqual(readWithLines, "/work/App.swift\n\nlines: 10 - 40")
+
+        let writeMsg = ToolMessageFormatter.displayMessage(
+            for: "write_file",
+            toolInput: ["Path": "/work/New.swift", "Content": "let a = 1"],
+            json: [:],
+            eventName: "PreToolUse"
+        )
+        XCTAssertEqual(writeMsg, "/work/New.swift\n\nlet a = 1")
+
+        let editMsg = ToolMessageFormatter.displayMessage(
+            for: "edit_file",
+            toolInput: [
+                "Path": "/work/App.swift",
+                "Target": "let a = 1",
+                "Replacement": "let a = 2"
+            ],
+            json: [:],
+            eventName: "PreToolUse"
+        )
+        XCTAssertEqual(editMsg, "/work/App.swift\n\n```diff\n- let a = 1\n+ let a = 2\n```")
+
+        let multiEditMsg = ToolMessageFormatter.displayMessage(
+            for: "edit_file",
+            toolInput: [
+                "Path": "/work/App.swift",
+                "Edits": [
+                    ["Target": "a", "Replacement": "b"],
+                    ["Target": "c", "Replacement": "d"]
+                ]
+            ],
+            json: [:],
+            eventName: "PreToolUse"
+        )
+        XCTAssertEqual(
+            multiEditMsg,
+            "/work/App.swift\n\nEdit 1\n\n```diff\n- a\n+ b\n```\n\nEdit 2\n\n```diff\n- c\n+ d\n```"
+        )
+    }
+
+    func testFormatsAntigravityAskQuestionMultiSelect() {
+        let input: [String: Any] = [
+            "questions": [
+                [
+                    "question": "Pick targets",
+                    "options": ["CLI", "App"],
+                    "is_multi_select": true
+                ]
+            ]
+        ]
+
+        let message = ToolMessageFormatter.displayMessage(
+            for: "ask_question",
+            toolInput: input,
+            json: ["hook_event_name": "PreToolUse"],
+            eventName: "PreToolUse"
+        )
+
+        XCTAssertTrue(message.contains("Pick targets"))
+        XCTAssertTrue(message.contains("1. CLI"))
+        XCTAssertTrue(message.contains("Multiple selections allowed"))
+    }
+
+    func testFormatsAntigravityPostToolAndStopError() {
+        let postError = ToolMessageFormatter.displayMessage(
+            for: "run_command",
+            toolInput: nil,
+            json: ["hook_event_name": "PostToolUse", "error": "exit status 1"],
+            eventName: "PostToolUse"
+        )
+        XCTAssertEqual(postError, "exit status 1")
+
+        let postEmptyError = ToolMessageFormatter.displayMessage(
+            for: "run_command",
+            toolInput: nil,
+            json: ["hook_event_name": "PostToolUse", "error": ""],
+            eventName: "PostToolUse"
+        )
+        XCTAssertEqual(postEmptyError, "Completed")
+
+        let stopError = ToolMessageFormatter.displayMessage(
+            for: "",
+            toolInput: nil,
+            json: ["hook_event_name": "Stop", "terminationReason": "ERROR", "error": "network failed"],
+            eventName: "Stop"
+        )
+        XCTAssertEqual(stopError, "network failed")
+    }
 }

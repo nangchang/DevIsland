@@ -5,9 +5,14 @@ final class ToolKnowledgeTests: XCTestCase {
     func testRiskLevels() {
         XCTAssertEqual(ToolKnowledge.risk(for: "bash"), .critical)
         XCTAssertEqual(ToolKnowledge.risk(for: "run_shell_command"), .critical)
+        XCTAssertEqual(ToolKnowledge.risk(for: "run_command"), .critical)
         XCTAssertEqual(ToolKnowledge.risk(for: "edit"), .high)
+        XCTAssertEqual(ToolKnowledge.risk(for: "edit_file"), .high)
+        XCTAssertEqual(ToolKnowledge.risk(for: "write_file"), .high)
         XCTAssertEqual(ToolKnowledge.risk(for: "replace_file_content"), .high)
+        XCTAssertEqual(ToolKnowledge.risk(for: "read_file"), .safe)
         XCTAssertEqual(ToolKnowledge.risk(for: "view_file"), .safe)
+        XCTAssertEqual(ToolKnowledge.risk(for: "ask_question"), .safe)
         XCTAssertEqual(ToolKnowledge.risk(for: "ls"), .safe)
         XCTAssertEqual(ToolKnowledge.risk(for: "grep_search"), .safe)
     }

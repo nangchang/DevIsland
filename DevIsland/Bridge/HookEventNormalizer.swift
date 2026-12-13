@@ -11,6 +11,8 @@ struct HookEventNormalizer {
     private static let userQuestionTools: Set<String> = [
         "ask_user",
         "askuser",
+        "ask_question",
+        "askquestion",
         "askuserquestion",
         "request_user_input",
         "requestuserinput"
@@ -34,17 +36,24 @@ struct HookEventNormalizer {
             }
         }
 
-        let event = (json["hook_event_name"] as? String) ?? (json["event"] as? String) ?? ""
+        let event = (json["hook_event_name"] as? String)
+            ?? (json["hookEventName"] as? String)
+            ?? (json["event"] as? String)
+            ?? ""
         switch normalizedName(event) {
         case "beforetool":
             return .gemini
+        case "preinvocation", "postinvocation":
+            return .antigravity
         case "pretooluse":
+            if json["conversationId"] != nil { return .antigravity }
             return .codex
         case "permissionrequest":
             if json["tool_name"] != nil { return .codex }
             if json["permission_type"] != nil { return .claudeCode }
             return .claudeCode
         default:
+            if json["conversationId"] != nil { return .antigravity }
             break
         }
 

@@ -4,8 +4,16 @@ struct AntigravityHookHandler: ProviderHookHandler {
     let kind: ProviderKind = .antigravity
 
     func providerOutput(context: ProviderHookContext) -> [String: AnyJSON]? {
-        if context.decision == "pass" { return [:] }
         guard context.normalizedEvent == "pretooluse" else { return [:] }
-        return GeminiPromptPolicy.beforeToolOutput(allow: context.allow, denialMessage: context.denialMessage)
+        if context.decision == "pass" || context.decision == "timeout" {
+            return ["decision": .string("allow")]
+        }
+        if context.allow {
+            return ["decision": .string("auto_approve")]
+        }
+        return [
+            "decision": .string("deny"),
+            "reason": .string(context.denialMessage)
+        ]
     }
 }

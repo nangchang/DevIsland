@@ -392,6 +392,17 @@ final class ProviderAdapterTests: XCTestCase {
         XCTAssertEqual(hookOutput?["permissionDecision"] as? String, "deny")
     }
 
+    func testAntigravityApproveOutputUsesAutoApprove() {
+        let output = ProviderAdapter.providerOutput(
+            decision: "approved",
+            event: "PreToolUse",
+            source: "antigravity"
+        )
+
+        XCTAssertEqual(output?["decision"]?.rawValue as? String, "auto_approve")
+        XCTAssertNil(output?["reason"])
+    }
+
     func testAntigravityDenyOutput() {
         let output = ProviderAdapter.providerOutput(
             decision: "denied",
@@ -403,10 +414,21 @@ final class ProviderAdapterTests: XCTestCase {
         XCTAssertEqual(output?["reason"]?.rawValue as? String, ProviderAdapter.denialMessage)
     }
 
-    func testAntigravityPassOutput() {
+    func testAntigravityPassOutputDelegatesWithAllow() {
         let output = ProviderAdapter.providerOutput(
             decision: "pass",
             event: "PreToolUse",
+            source: "antigravity"
+        )
+
+        XCTAssertEqual(output?["decision"]?.rawValue as? String, "allow")
+        XCTAssertNil(output?["reason"])
+    }
+
+    func testAntigravityLifecyclePassOutputIsEmpty() {
+        let output = ProviderAdapter.providerOutput(
+            decision: "pass",
+            event: "SessionStart",
             source: "antigravity"
         )
 

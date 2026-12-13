@@ -105,14 +105,18 @@ class InstallHooksGoldenTest(unittest.TestCase):
         사용자 설정(특히 gemini settings.json)을 유실시켰다.
         """
         corrupt = '{"hooks": broken'
-        for provider in ["codex-hooks", "gemini"]:
+        for provider in ["codex-hooks", "gemini", "antigravity"]:
             with self.subTest(provider=provider):
                 with tempfile.TemporaryDirectory() as tmp:
-                    work = Path(tmp) / "config.json"
+                    tmp_path = Path(tmp)
+                    work = tmp_path / "config.json"
                     work.write_text(corrupt, encoding="utf-8")
 
+                    args = [sys.executable, str(INSTALLER), provider, str(work), BRIDGE]
+                    if provider == "antigravity":
+                        args += [str(tmp_path / "legacy_missing.json"), str(tmp_path / "legacy_dir")]
                     result = subprocess.run(
-                        [sys.executable, str(INSTALLER), provider, str(work), BRIDGE],
+                        args,
                         capture_output=True, text=True,
                     )
 
@@ -126,14 +130,18 @@ class InstallHooksGoldenTest(unittest.TestCase):
     def test_non_dict_json_fails_without_overwriting(self) -> None:
         """최상위가 객체가 아닌 JSON도 traceback 없이 명확한 오류로 실패해야 한다."""
         non_dict = '["not", "a", "dict"]'
-        for provider in ["codex-hooks", "gemini"]:
+        for provider in ["codex-hooks", "gemini", "antigravity"]:
             with self.subTest(provider=provider):
                 with tempfile.TemporaryDirectory() as tmp:
-                    work = Path(tmp) / "config.json"
+                    tmp_path = Path(tmp)
+                    work = tmp_path / "config.json"
                     work.write_text(non_dict, encoding="utf-8")
 
+                    args = [sys.executable, str(INSTALLER), provider, str(work), BRIDGE]
+                    if provider == "antigravity":
+                        args += [str(tmp_path / "legacy_missing.json"), str(tmp_path / "legacy_dir")]
                     result = subprocess.run(
-                        [sys.executable, str(INSTALLER), provider, str(work), BRIDGE],
+                        args,
                         capture_output=True, text=True,
                     )
 

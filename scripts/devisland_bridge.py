@@ -215,15 +215,27 @@ class _AntigravityAdapter(ProviderAdapter):
     sources = ("antigravity",)
 
     def normalize_payload(self, payload: dict[str, Any], event_arg: str) -> None:
-        if "hook_event_name" not in payload and event_arg:
-            payload["hook_event_name"] = event_arg
-        elif "hook_event_name" not in payload:
-            payload["hook_event_name"] = self._infer_event(payload)
+        if "hook_event_name" not in payload:
+            hook_event_name = payload.get("hookEventName")
+            if isinstance(hook_event_name, str) and hook_event_name:
+                payload["hook_event_name"] = hook_event_name
+            elif event_arg:
+                payload["hook_event_name"] = event_arg
+            else:
+                payload["hook_event_name"] = self._infer_event(payload)
 
         if "session_id" not in payload:
             conversation_id = payload.get("conversationId")
             if conversation_id:
                 payload["session_id"] = str(conversation_id)
+
+        root_conversation_id = payload.get("rootConversationId")
+        if (
+            "parent_session_id" not in payload
+            and root_conversation_id
+            and str(root_conversation_id) != payload.get("session_id")
+        ):
+            payload["parent_session_id"] = str(root_conversation_id)
 
         tool_call = payload.get("toolCall")
         if isinstance(tool_call, dict):
@@ -233,13 +245,13 @@ class _AntigravityAdapter(ProviderAdapter):
                 args = tool_call.get("args")
                 payload["tool_input"] = args if isinstance(args, dict) else {}
 
-        if "cwd" not in payload:
+        if not payload.get("cwd"):
             tool_input = payload.get("tool_input")
             if isinstance(tool_input, dict):
                 cwd = tool_input.get("Cwd") or tool_input.get("cwd")
                 if cwd:
                     payload["cwd"] = str(cwd)
-            if "cwd" not in payload:
+            if not payload.get("cwd"):
                 workspace_paths = payload.get("workspacePaths")
                 if isinstance(workspace_paths, list) and workspace_paths:
                     payload["cwd"] = str(workspace_paths[0])
@@ -247,24 +259,26 @@ class _AntigravityAdapter(ProviderAdapter):
     def _infer_event(self, payload: dict[str, Any]) -> str:
         if "event" in payload:
             return str(payload["event"])
+        if "terminationReason" in payload:
+            return "Stop"
+        if "tool_response" in payload or "result" in payload or "error" in payload:
+            return "PostToolUse"
         if "toolCall" in payload:
             return "PreToolUse"
-        if "tool_response" in payload or "error" in payload:
-            return "PostToolUse"
         if "initialNumSteps" in payload:
             return "PreInvocation"
         return "PermissionRequest"
 
     def final_output(self, event: str, decision: str) -> dict[str, Any]:
+        if event != "pretooluse":
+            return {}
         if decision == "pass":
-            return {"decision": "ask"} if event == "pretooluse" else {}
-        allow = decision == "approved"
-        if event == "pretooluse":
-            out: dict[str, Any] = {"decision": "allow" if allow else "deny"}
-            if not allow:
-                out["reason"] = _DENIAL_MESSAGE
-            return out
-        return {}
+            return {"decision": "allow"}
+        if decision == "approved":
+            return {"decision": "auto_approve"}
+        if decision in ("denied", "deny"):
+            return {"decision": "deny", "reason": _DENIAL_MESSAGE}
+        return {"decision": "allow"}
 
 
 _DEFAULT_ADAPTER = ProviderAdapter()

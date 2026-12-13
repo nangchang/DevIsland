@@ -103,15 +103,27 @@ enum CESPEventMapper {
         payload: [String: Any]?
     ) -> CESPCategory? {
         switch normalizedEvent {
-        case "preinvocation":
-            return nil
-        case "postinvocation":
+        case "sessionstart", "startup", "init":
+            return .sessionStart
+        case "preinvocation", "postinvocation":
             return nil
         case "pretooluse":
             return .taskAcknowledge
         case "posttooluse":
+            if let error = payload?["error"], hasMeaningfulFailureValue(error) {
+                return .taskError
+            }
             return nil
         case "stop":
+            if let reason = (payload?["terminationReason"] as? String)?.uppercased() {
+                if reason == "ERROR" { return .taskError }
+                if ["MAX_TOKEN_BUDGET_EXCEEDED", "MAX_INVOCATIONS", "MAX_FORCED_INVOCATIONS"].contains(reason) {
+                    return .resourceLimit
+                }
+            }
+            if let error = payload?["error"], hasMeaningfulFailureValue(error) {
+                return .taskError
+            }
             return .taskComplete
         default:
             return isFailurePayload(payload, message: message) ? .taskError : nil

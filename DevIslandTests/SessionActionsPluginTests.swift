@@ -429,6 +429,25 @@ final class SessionActionsPluginTests: XCTestCase {
         XCTAssertEqual(session.resumeCommand, "cd '/tmp/x' && gemini")
     }
 
+    func testResumeCommandAntigravityIncludesSessionID() async {
+        let session = makeActiveSession(id: "conv-123", agentKind: .antigravity, workspaceRoot: "/tmp/x")
+        XCTAssertEqual(session.resumeCommand, "cd '/tmp/x' && agy --resume 'conv-123'")
+
+        let record = ClosedSessionRecord(
+            sessionId: "conv-123",
+            provider: .antigravity,
+            lastPayloadJSON: "{}",
+            lastEventName: "Stop",
+            lastToolName: "",
+            startAt: Date(timeIntervalSince1970: 0),
+            endedAt: Date(timeIntervalSince1970: 1),
+            workspaceRoot: "/tmp/x",
+            terminalApp: nil,
+            terminalTitle: nil
+        )
+        XCTAssertEqual(record.resumeCommand, "cd '/tmp/x' && agy --resume 'conv-123'")
+    }
+
     func testResumeCommandIslandIsCdOnlyOrEmpty() async {
         XCTAssertEqual(makeActiveSession(agentKind: .island, workspaceRoot: "/tmp/x").resumeCommand, "cd '/tmp/x'")
         XCTAssertEqual(makeActiveSession(agentKind: .island, workspaceRoot: nil).resumeCommand, "")

@@ -117,16 +117,21 @@ class TestFinalOutputNormalized(unittest.TestCase):
         self.assertEqual(out["decision"], "deny")
         self.assertIn("reason", out)
 
-    def test_pretooluse_pass_antigravity_asks_native_permission(self):
+    def test_pretooluse_pass_antigravity_delegates_with_allow(self):
         out = final_output(event="pretooluse", decision="pass", provider_output=None, cli_source="antigravity")
-        self.assertEqual(out, {"decision": "ask"})
-
-    def test_pretooluse_approved_antigravity_allows(self):
-        out = final_output(event="pretooluse", decision="approved", provider_output=None, cli_source="antigravity")
         self.assertEqual(out, {"decision": "allow"})
+
+    def test_pretooluse_approved_antigravity_auto_approves(self):
+        out = final_output(event="pretooluse", decision="approved", provider_output=None, cli_source="antigravity")
+        self.assertEqual(out, {"decision": "auto_approve"})
 
     def test_pretooluse_denied_antigravity_denies(self):
         out = final_output(event="pretooluse", decision="denied", provider_output=None, cli_source="antigravity")
+        self.assertEqual(out["decision"], "deny")
+        self.assertIn("reason", out)
+
+    def test_pretooluse_fallback_deny_antigravity_denies(self):
+        out = final_output(event="pretooluse", decision="deny", provider_output=None, cli_source="antigravity")
         self.assertEqual(out["decision"], "deny")
         self.assertIn("reason", out)
 
@@ -178,6 +183,60 @@ class TestAntigravityPayloadNormalization(unittest.TestCase):
         self.assertEqual(enriched["hook_event_name"], "PreInvocation")
         self.assertEqual(enriched["session_id"], "ec33ebf9-0cba-4100-8142-c61503f6c587")
         self.assertEqual(enriched["cwd"], "/workspace/project")
+
+    def test_camel_case_hook_event_name_and_empty_cwd_fallback(self):
+        payload = {
+            "hookEventName": "SessionStart",
+            "conversationId": "root-1",
+            "rootConversationId": "root-1",
+            "cwd": "",
+            "workspacePaths": ["/workspace/project"],
+        }
+
+        enriched = enrich_payload(payload, "antigravity")
+
+        self.assertEqual(enriched["hook_event_name"], "SessionStart")
+        self.assertEqual(enriched["session_id"], "root-1")
+        self.assertNotIn("parent_session_id", enriched)
+        self.assertEqual(enriched["cwd"], "/workspace/project")
+
+    def test_subagent_root_conversation_id_maps_to_parent_session_id(self):
+        payload = {
+            "hookEventName": "PreToolUse",
+            "conversationId": "child-1",
+            "rootConversationId": "root-1",
+            "cwd": "/workspace/project",
+            "toolCall": {"id": "toolu_01", "name": "read_file", "args": {"Path": "/workspace/project/a.py"}},
+        }
+
+        enriched = enrich_payload(payload, "antigravity")
+
+        self.assertEqual(enriched["session_id"], "child-1")
+        self.assertEqual(enriched["parent_session_id"], "root-1")
+        self.assertEqual(enriched["tool_name"], "read_file")
+
+    def test_infer_event_distinguishes_posttooluse_and_stop_without_event_arg(self):
+        post_tool = enrich_payload(
+            {
+                "conversationId": "s1",
+                "toolCall": {"id": "toolu_01", "name": "run_command", "args": {"CommandLine": "ls"}},
+                "result": "file.txt",
+                "error": "",
+            },
+            "antigravity",
+        )
+        self.assertEqual(post_tool["hook_event_name"], "PostToolUse")
+
+        stop = enrich_payload(
+            {
+                "conversationId": "s1",
+                "terminationReason": "NO_TOOL_CALL",
+                "error": "",
+                "fullyIdle": True,
+            },
+            "antigravity",
+        )
+        self.assertEqual(stop["hook_event_name"], "Stop")
 
 
 class TestCodexApprovalOwnership(unittest.TestCase):
